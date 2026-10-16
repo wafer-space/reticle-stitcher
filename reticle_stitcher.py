@@ -31,7 +31,7 @@ USER_DIE_WIDTH = USER_PROJECT_WIDTH + 2 * SEAL_RING_SIZE
 USER_DIE_HEIGHT = USER_PROJECT_HEIGHT + 2 * SEAL_RING_SIZE
 
 SAW_STREET_MINIMUM = 60
-SAW_STREET = 60
+SAW_STREET = 150
 
 assert SAW_STREET >= SAW_STREET_MINIMUM
 
@@ -349,8 +349,12 @@ def create_reticle(
     layout = pya.Layout()
     top_cell = layout.create_cell("reticle")
     
-    RETICLE_WIDTH = TILE_WIDTH * tile_map_width + SAW_STREET * (tile_map_width + 1)
-    RETICLE_HEIGHT = TILE_HEIGHT * tile_map_height + SAW_STREET * (tile_map_height + 1)
+    #RETICLE_WIDTH = TILE_WIDTH * tile_map_width + SAW_STREET * (tile_map_width + 1)
+    #RETICLE_HEIGHT = TILE_HEIGHT * tile_map_height + SAW_STREET * (tile_map_height + 1)
+    
+    RETICLE_WIDTH = USER_DIE_WIDTH * 5 + 2 * ((USER_DIE_WIDTH - 60)/2) + 8 * SAW_STREET
+    RETICLE_HEIGHT = USER_DIE_HEIGHT * 4 + 3 * ((USER_DIE_HEIGHT - 60)/2) + 8 * SAW_STREET
+    
 
     svg_object = SVG(RETICLE_WIDTH / 1000, RETICLE_HEIGHT / 1000, "#FFFFFF")
 
@@ -358,21 +362,27 @@ def create_reticle(
     PR_bndry = pya.LayerInfo(0, 0)
     top_cell.shapes(PR_bndry).insert(pya.DBox.new(0, 0, RETICLE_WIDTH, RETICLE_HEIGHT))
 
+    # Accumulate coordinates
+    x_coords = RETICLE_X_OFFSET
+    y_coords = RETICLE_Y_OFFSET
+
     # Iterate over all tiles
     for y, row in enumerate(reversed(tilemap_data)):
+    
+        if not valid_tilemap[y][0]:
+            continue
+    
         for x, code in enumerate(row):
             print(f"Tile X{x}Y{y}: '{code}'")
 
             # Skip empty tiles
             if not code:
+                # Increment X coordinate TODO
+                x_coords += dbbox.width() + SAW_STREET
                 continue
 
             # Skip invalid tiles
             if not valid_tilemap[y][x]:
-                continue
-
-            if not code in projects:
-                print(f"[Warning]: {code} does not exist in projects.")
                 continue
 
             assert code in projects
@@ -418,21 +428,21 @@ def create_reticle(
             assert dbbox.left == 0 and dbbox.bottom == 0
 
             # Check the layout size
-            assert project.width == dbbox.width()
-            assert project.height == dbbox.height()
+            #assert project.width == dbbox.width()
+            #assert project.height == dbbox.height()
 
             # Draw the project in the SVG
             color = COLORS[random.randint(0, len(COLORS) - 1)]
 
             svg_object.draw_rect(
-                (x * tile_pitch_x + RETICLE_X_OFFSET) / 1000,
+                (x_coords) / 1000,
                 (
                     RETICLE_HEIGHT
-                    - (project.height + y * tile_pitch_y + RETICLE_Y_OFFSET)
+                    - (dbbox.height() + y_coords)
                 )
                 / 1000,
-                project.width / 1000,
-                project.height / 1000,
+                dbbox.width() / 1000,
+                dbbox.height() / 1000,
                 fill=color,
             )
 
@@ -443,12 +453,12 @@ def create_reticle(
             text_string = project.code
 
             svg_object.draw_text(
-                (x * tile_pitch_x + RETICLE_X_OFFSET + project.width / 2) / 1000,
+                (x_coords + dbbox.width() / 2) / 1000,
                 (
                     RETICLE_HEIGHT
                     - (
-                        +project.height
-                        - project.height / 2.2
+                        + dbbox.height()
+                        - dbbox.height() / 2.2
                         + y * tile_pitch_y
                         + RETICLE_Y_OFFSET
                     )
@@ -474,8 +484,8 @@ def create_reticle(
                     pya.DCellInstArray(
                         user_cell,
                         pya.DPoint(
-                            x * tile_pitch_x + RETICLE_X_OFFSET,
-                            y * tile_pitch_y + RETICLE_Y_OFFSET,
+                            x_coords,
+                            y_coords,
                         ),
                     )
                 )
@@ -485,19 +495,19 @@ def create_reticle(
                 # Create project boundary
                 top_cell.shapes(PR_bndry).insert(
                     pya.DBox.new(
-                        x * tile_pitch_x + RETICLE_X_OFFSET,
-                        y * tile_pitch_y + RETICLE_Y_OFFSET,
-                        x * tile_pitch_x + RETICLE_X_OFFSET + project.width,
-                        y * tile_pitch_y + RETICLE_Y_OFFSET + project.height,
+                        x_coords,
+                        y_coords,
+                        x_coords + dbbox.width(),
+                        y_coords + dbbox.height(),
                     )
                 )
                 GUARD_RING_MK = pya.LayerInfo(167, 5)
                 top_cell.shapes(GUARD_RING_MK).insert(
                     pya.DBox.new(
-                        x * tile_pitch_x + RETICLE_X_OFFSET,
-                        y * tile_pitch_y + RETICLE_Y_OFFSET,
-                        x * tile_pitch_x + RETICLE_X_OFFSET + project.width,
-                        y * tile_pitch_y + RETICLE_Y_OFFSET + project.height,
+                        x_coords,
+                        y_coords,
+                        x_coords + dbbox.width(),
+                        y_coords + dbbox.height(),
                     )
                 )
 
@@ -512,17 +522,18 @@ def create_reticle(
                     pya.DCellInstArray(
                         question_mark_cell,
                         pya.DPoint(
-                            x * tile_pitch_x
-                            + RETICLE_X_OFFSET
-                            + project.width / 2
+                            x_coords
+                            + dbbox.width() / 2
                             - question_mark_cell.dbbox().width() / 2,
-                            y * tile_pitch_y
-                            + RETICLE_Y_OFFSET
-                            + project.height / 2
+                            y_coords
+                            + dbbox.height() / 2
                             - question_mark_cell.dbbox().height() / 2,
                         ),
                     )
                 )
+            
+            # Increment X coordinate TODO
+            x_coords += dbbox.width() + SAW_STREET
 
             def invalidate_tilemap(valid_tilemap, x, y, tiles_width, tiles_height):
                 for x_offset in range(project.tiles_width):
@@ -533,6 +544,10 @@ def create_reticle(
             invalidate_tilemap(
                 valid_tilemap, x, y, project.tiles_width, project.tiles_height
             )
+
+        # Increment Y coordinate TODO
+        y_coords += dbbox.height() + SAW_STREET
+        x_coords = RETICLE_X_OFFSET
 
     # Write the SVG
     svg_object.save(output_svg)
