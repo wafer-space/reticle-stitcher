@@ -22,6 +22,9 @@ from dataclasses import dataclass
 # RETICLE_WIDTH = 30000
 # RETICLE_HEIGHT = 24000
 
+MAX_RETICLE_WIDTH = 30000
+MAX_RETICLE_HEIGHT = 25000
+
 SEAL_RING_SIZE = 26
 
 USER_PROJECT_WIDTH = 3880
@@ -386,6 +389,12 @@ def create_reticle(
 
             # Move dummy shapes to active
             options = pya.LoadLayoutOptions()
+            
+            # Don't produce user properties
+            options.lefdef_config.net_property_name = None
+            options.lefdef_config.instance_property_name = None
+            options.lefdef_config.pin_property_name = None
+            
             lm = pya.LayerMap()
 
             # Dummy comp to active comp
@@ -422,7 +431,11 @@ def create_reticle(
             assert project.height == dbbox.height()
 
             # Draw the project in the SVG
-            color = COLORS[random.randint(0, len(COLORS) - 1)]
+            
+            
+            
+            #color = COLORS[random.randint(0, len(COLORS) - 1)]
+            color = COLORS[hash(code) % len(COLORS)]
 
             svg_object.draw_rect(
                 (x * tile_pitch_x + RETICLE_X_OFFSET) / 1000,
@@ -536,10 +549,25 @@ def create_reticle(
 
     # Write the SVG
     svg_object.save(output_svg)
+    
+    # Check reticle dimensions
+    dbbox = layout.top_cell().dbbox()
+
+    # Check origin equals (0, 0)
+    assert dbbox.left == 0 and dbbox.bottom == 0
+
+    # Check the reticle size
+    assert (MAX_RETICLE_WIDTH >= dbbox.width() and MAX_RETICLE_HEIGHT >= dbbox.height()) or (MAX_RETICLE_HEIGHT >= dbbox.width() and MAX_RETICLE_WIDTH >= dbbox.height())
 
     # Write the final oasis
     print(f"Writing reticle: {output_file}")
-    layout.write(output_file)
+    
+    # Don't save PCell information in the "$$$CONTEXT_INFO$$$" cell
+    # as this could cause issues further downstream
+    options = pya.SaveLayoutOptions()
+    options.write_context_info = False
+    
+    layout.write(output_file, options)
 
 
 def main():
@@ -568,6 +596,13 @@ def main():
         help="Name of the reticle or shuttle.",
         default="reticle",
     )
+
+    #parser.add_argument(
+    #    "--saw-street-width",
+    #    help="The saw street width in um.",
+    #    type=int,
+    #    default=60,
+    #)
 
     parser.add_argument(
         "--obfuscate",
