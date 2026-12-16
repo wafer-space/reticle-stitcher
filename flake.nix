@@ -1,15 +1,6 @@
 {
-  nixConfig = {
-    extra-substituters = [
-      "https://nix-cache.fossi-foundation.org"
-    ];
-    extra-trusted-public-keys = [
-      "nix-cache.fossi-foundation.org:3+K59iFwXqKsL7BNu6Guy0v+uTlwsxYQxjspXzqLYQs="
-    ];
-  };
-
   inputs = {
-    nix-eda.url = "github:fossi-foundation/nix-eda/5.9.0";
+    nix-eda.url = "github:fossi-foundation/nix-eda/8.1.1";
     devshell.url = "github:numtide/devshell";
     flake-compat.url = "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz";
   };
@@ -46,7 +37,7 @@
     in {
         default =
           callPackage (self.createShell {
-            }) {};
+        }) {};
     });
   };
 }
