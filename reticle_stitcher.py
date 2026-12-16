@@ -203,10 +203,62 @@ def filter_manifest(manifest_in, manifest_out, obfuscate):
         dict_writer.writerows(data)
 
 
-def read_tilemap(tile_map):
+def print_tilemap(tilemap_data):
+    print("")
+    
+    # Line
+    print("     -", end="")
+    for x, project_id in enumerate(tilemap_data[0]):
+        print(f"-------", end="")
+    print("")
+    
+    # Projects
+    for y, row in enumerate(tilemap_data):
+        # Y coordinates
+        print(f"{(len(tilemap_data)-1-y):3}: | ", end="")
+        for x, project_id in enumerate(row):
+            if not project_id or project_id == "    ":
+                project_id = "    "
+            print(f"{project_id} | ", end="")
+        print("")
+    
+    # Line
+    print("     -", end="")
+    for x, project_id in enumerate(tilemap_data[0]):
+        print(f"-------", end="")
+    print("")
+    
+    # X coordinates
+    print("    ", end="")
+    for x, project_id in enumerate(tilemap_data[0]):
+        print(f"{x:7}", end="")
+    print("\n")
+
+
+def transpose_tilemap(tilemap_data):
+    new_tilemap_data = []
+    
+    for x in range(len(tilemap_data[0])):
+        new_tilemap_data.append([])
+    
+        for y in range(len(tilemap_data)):
+            #print(f"{x} {y}")
+            new_tilemap_data[x].append(tilemap_data[len(tilemap_data)-1-y][len(tilemap_data[0])-1-x])
+
+    return new_tilemap_data
+
+
+def read_tilemap(tile_map, transpose = False):
     with open(tile_map) as csvfile:
         reader = csv.reader(csvfile, delimiter=",", quotechar='"')
         tilemap_data = list(reader)
+    
+    print_tilemap(tilemap_data)
+    
+    if transpose:
+        tilemap_data = transpose_tilemap(tilemap_data)
+        print(f"\nTransposed: ")
+        print_tilemap(tilemap_data)
 
     return tilemap_data
 
@@ -326,6 +378,7 @@ def write_markdown_summary(projects, tilemap_data, obfuscate, output_file):
 def create_reticle(
     base_path,
     run_path,
+    reticle_name,
     projects,
     tilemap_data,
     obfuscate,
@@ -347,7 +400,7 @@ def create_reticle(
     valid_tilemap = [[1 for x in range(tile_map_width)] for y in range(tile_map_height)]
 
     layout = pya.Layout()
-    top_cell = layout.create_cell("reticle")
+    top_cell = layout.create_cell(reticle_name)
     
     #RETICLE_WIDTH = TILE_WIDTH * tile_map_width + SAW_STREET * (tile_map_width + 1)
     #RETICLE_HEIGHT = TILE_HEIGHT * tile_map_height + SAW_STREET * (tile_map_height + 1)
@@ -376,7 +429,7 @@ def create_reticle(
             print(f"Tile X{x}Y{y}: '{code}'")
 
             # Skip empty tiles
-            if not code:
+            if not code or code == "    ":
                 # Increment X coordinate TODO
                 x_coords += dbbox.width() + SAW_STREET
                 continue
@@ -395,7 +448,8 @@ def create_reticle(
             user_layout = pya.Layout()
 
             # Move dummy shapes to active
-            options = pya.LoadLayoutOptions()
+            load_options = pya.LoadLayoutOptions()
+            
             lm = pya.LayerMap()
 
             # Dummy comp to active comp
@@ -411,12 +465,20 @@ def create_reticle(
             lm.map(pya.LayerInfo(46, 4), 5, pya.LayerInfo(46, 0))
             lm.map(pya.LayerInfo(81, 4), 6, pya.LayerInfo(81, 0))
 
-            options.set_layer_map(lm, True)
+            load_options.set_layer_map(lm, True)
 
             # Read the user project
             layout_path = os.path.join(base_path, project.layout)
             print(f"Reading layout: {layout_path}")
-            user_layout.read(layout_path, options)
+            user_layout.read(layout_path, load_options)
+            
+            # Delete Latchup_MK: foundry I/Os create violations, but are fine
+            if layer_idx := user_layout.find_layer(137, 5):
+                user_layout.delete_layer(layer_idx)
+
+            # Delete ESD_MK: foundry I/Os create violations, but are fine
+            if layer_idx := user_layout.find_layer(24, 5):
+                user_layout.delete_layer(layer_idx)
 
             # Get the top cell
             user_layout_topcell = user_layout.top_cell()
@@ -554,7 +616,13 @@ def create_reticle(
 
     # Write the final oasis
     print(f"Writing reticle: {output_file}")
-    layout.write(output_file)
+    
+    save_options = pya.SaveLayoutOptions()
+
+    # Don't save PCell information
+    save_options.write_context_info = False
+    
+    layout.write(output_file, save_options)
 
 
 def main():
@@ -597,6 +665,12 @@ def main():
         help='An optional name to use for this particular run of an LibreLane-based flow. Used to create the run directory.',
     )
 
+    parser.add_argument(
+        "--transpose",
+        help="Only required for Run 3. The platform mistakenly provides a transposed tilemap.",
+        action="store_true",
+    )
+
     # Parse the arguments
     args = vars(parser.parse_args())
 
@@ -608,7 +682,7 @@ def main():
 
     # Read the manifest and tilemap
     projects = read_manifest(base_path, args["manifest"])
-    tilemap = read_tilemap(args["tile-map"])
+    tilemap = read_tilemap(args["tile-map"], args["transpose"])
 
     # Create the run/<timestamp> directory
     tag = args["run_tag"] or datetime.datetime.now().astimezone().strftime(
@@ -632,7 +706,7 @@ def main():
 
     # Create the reticle layout and SVG
     create_reticle(
-        base_path, run_path, projects, tilemap, args["obfuscate"], os.path.join(run_path, f"{reticle_name}_unfilled.oas"), os.path.join(run_path, f"{reticle_name}.svg")
+        base_path, run_path, reticle_name, projects, tilemap, args["obfuscate"], os.path.join(run_path, f"{reticle_name}_unfilled.oas"), os.path.join(run_path, f"{reticle_name}.svg")
     )
 
     print(f"Rendering the image...")
