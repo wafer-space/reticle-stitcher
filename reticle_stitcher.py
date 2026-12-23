@@ -622,6 +622,10 @@ def create_reticle(
     # Don't save PCell information
     save_options.write_context_info = False
     
+    # Convert zero-length paths to polygons
+    # (only works if writing a GDS)
+    save_options.gds2_no_zero_length_paths = True
+    
     layout.write(output_file, save_options)
 
 
@@ -706,7 +710,7 @@ def main():
 
     # Create the reticle layout and SVG
     create_reticle(
-        base_path, run_path, reticle_name, projects, tilemap, args["obfuscate"], os.path.join(run_path, f"{reticle_name}_unfilled.oas"), os.path.join(run_path, f"{reticle_name}.svg")
+        base_path, run_path, reticle_name, projects, tilemap, args["obfuscate"], os.path.join(run_path, f"{reticle_name}_unfilled.gds"), os.path.join(run_path, f"{reticle_name}.svg")
     )
 
     print(f"Rendering the image...")
@@ -716,7 +720,7 @@ def main():
         [
             "python3",
             "scripts/lay2img.py",
-            os.path.join(run_path, f"{reticle_name}_unfilled.oas"),
+            os.path.join(run_path, f"{reticle_name}_unfilled.gds"),
             os.path.join(run_path, f"{reticle_name}.png"),
             "--lyp",
             "reticle.lyp",
@@ -739,11 +743,11 @@ def main():
             "-r",
             macro,
             "-rd",
-            f"input={os.path.join(run_path, f'{reticle_name}_unfilled.oas')}",
+            f"input={os.path.join(run_path, f'{reticle_name}_unfilled.gds')}",
             "-rd",
             f"topcell=reticle",
             "-rd",
-            f"output={os.path.join(run_path, f'{reticle_name}.oas')}",
+            f"output={os.path.join(run_path, f'{reticle_name}.gds')}",
         ]
     )
 
